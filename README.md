@@ -1,60 +1,125 @@
 # 6002번 광역버스 만석 위험 안내
 
-6002번 강남행 광역버스가 동탄 예솔초.호반2차.대원2차 정류장에 도착했을 때 만석이 될 위험을 예측하고 안내하는 웹 서비스입니다.
+**동탄 예솔초 정류장에 다음으로 도착할 6002번 강남행 버스의 만석 위험을 안내하는 웹 서비스**입니다. 숭실대학교 2026학년도 2학기 오픈소스기초설계 02분반 10팀이 개발했습니다.
 
-숭실대학교 2026학년도 2학기 오픈소스기초설계 02분반 10팀에서 개발했습니다.
-버스 정보 앱에서 현재 남은 좌석을 확인할 수 있지만, 내가 기다리는 정류장에 도착했을 때도 자리가 남아 있을지는 알기 어렵습니다. 지금 좌석이 남아 있더라도 앞 정류장에서 다른 승객들이 탑승하면 만석이 될 수 있기 때문입니다.
+지금 잔여 좌석이 있어도 앞 정류장에서 승객이 타면 예솔초에 도착하기 전에 만석이 될 수 있습니다. 현재 위치·좌석과 과거 운행 기록을 함께 이용해 이용자가 버스를 더 기다릴지 판단하도록 돕습니다.
 
-이러한 문제를 해결하기 위해 출근 시간대에 예솔초로 접근하는 버스를 추적하고, 현재 잔여 좌석과 과거 운행 기록을 이용해 도착 시 만석 위험을 예측하는 서비스를 만들었습니다.
+- **대상**은 6002번 강남행과 예솔초.호반2차.대원2차 정류장(ID `233002421`, 순번 13)입니다.
+- **지원 범위**는 평일 오전 7시 이상 9시 미만(KST)입니다. 회귀 모델은 학습 자료가 있는 요일·시간대·접근 위치에서 판정합니다.
+- **예측 목표**는 예솔초 도착 시 잔여 좌석이 0석인지입니다. 실제 API 평가에서는 유효한 도착 좌석을 관측한 운행만 채점합니다. 과거 자료의 학습·평가에는 예솔초 정차 중 첫 유효 카드 태그를 관측 정답으로 사용했습니다. [서비스 설계 기준](docs/service-design.md)
 
-- 예솔초에 다음으로 도착할 버스 추적
-- 현재 버스 위치, 잔여 좌석 및 남은 정차 지점 안내
-- 로지스틱 회귀를 이용한 만석 위험 예측
-- 상세 분석에서 현재 좌석, 과거 시간대별 만석률, 로지스틱 회귀를 이용한 세 가지 예측 방법 비교
-- 실시간 버스 정보 및 예측 결과 자동 갱신
-- 정보가 부족하거나 차량을 특정하기 어려운 경우 판단 보류
-- 실제 수집한 버스 운행 데이터를 기반으로 한 시뮬레이션
-- 모바일과 PC를 지원하는 반응형 웹
+[설치 및 실행](#설치-및-실행) · [데이터와 모델 개선](#데이터와-모델-개선) · [검증 결과](#검증-결과)
 
-## 실행 화면
+## 서비스 화면과 주요 기능
 
-최종 모델(B6 조건 2) 시뮬레이션의 41번째 기록은 2026년 12월 3일 오전 7시 40분(KST)에 수집한 버스 데이터입니다.
+![최종 웹 화면. 시뮬레이션 41번째 기록의 직접 관측 3석, 도착 시 만석 위험 점수, 예솔초까지 남은 정차 지점을 표시](docs/images/replay-desktop.png)
 
-창의고에서 한신더휴로 이동 중인 버스에 3석이 남아 있었고, 예솔초까지 세 정차 지점을 남긴 상황에서 모델은 만석 위험이 있다고 판단했습니다. 같은 버스는 3분 뒤 한신더휴에서 0석으로 관측됐지만, 예솔초 도착 좌석은 수집되지 않아 실제 만석 여부는 확인하지 못했습니다.
+<details>
+<summary>모바일 실행 화면</summary>
 
-화면에 표시된 50.47%는 모델이 계산한 위험 점수이며, 실제 만석 발생 확률과는 다를 수 있습니다.
+<img src="docs/images/replay-mobile.png" width="390" alt="모바일 화면에서 현재 3석과 도착 시 만석 위험 카드를 위아래로 표시">
 
-![데스크톱 시뮬레이션 화면. 최종 모델로 현재 좌석 3석과 예솔초 도착 시 만석 위험을 나란히 표시](docs/images/replay-desktop.png)
+</details>
 
-<img src="docs/images/replay-mobile.png" width="390" alt="모바일 시뮬레이션 화면. 같은 기록의 현재 좌석 3석과 도착 시 만석 위험을 위아래로 표시">
+B7의 최종 웹 화면입니다. 시뮬레이션 41번째 기록은 2026년 12월 3일 07:40에 창의고에서 한신더휴로 이동하던 차량의 **직접 관측 3석**을 보여 줍니다. 예솔초까지 정차 지점이 세 곳 남아 있었고 모델 위험 점수는 50.47%였습니다. 같은 차량은 3분 뒤 한신더휴에서 0석으로 관측됐습니다. 예솔초 도착 좌석은 관측되지 않았습니다. [B7 화면 검증](docs/b7-final-integration.md)
 
-현재 좌석 카드는 판정에 쓴 좌석과 그 출처를 함께 보여 줍니다. 이번 API 응답에 좌석이 없을 때 같은 운행에서 최근 확인한 좌석을 쓰면 "최근 확인 좌석"으로 표시합니다. 0석이면 현재 만석으로 안내하고, 도착 시 만석 위험 예측은 보류합니다(최종 모델은 0석 입력을 학습하지 않았습니다).
+| 기능 | 화면에서 확인할 수 있는 내용 |
+| --- | --- |
+| 실시간 모드 | 백엔드가 위치 API를 약 60초마다 조회합니다. 브라우저는 `latest.json`을 5초마다 읽어 마지막 수신 시각과 차량 정보를 갱신합니다. 직전 위치로 안내를 유지할 때는 최근 조회 실패를 표시합니다. |
+| 시뮬레이션 모드 | 12월 3~4일에 실제 수집한 API 기록을 최종 모델로 재생한 384개 결과를 탐색할 수 있습니다. API 키 없이 실행합니다. 재생 파일을 불러오지 못하면 가상 샘플을 별도로 표시합니다. |
+| 현재 차량과 좌석 | 예솔초에 다음으로 접근하는 차량, 남은 정차 지점과 판정에 사용한 좌석을 표시합니다. 정차·이동 중 API 직접 관측과 같은 운행의 최근 확인 좌석을 구분합니다. |
+| 도착 위험과 판단 보류 | 회귀 결과를 별도 카드로 표시합니다. 차량·좌석·위치가 불확실하거나 학습 범위를 벗어나면 보류 사유를 표시합니다. 0석이면 현재 만석을 알리고, 도착 시 위험 예측을 보류합니다. |
+| 상세 분석 | 현재 좌석 기준선, 과거 시간대별 만석률 기준선, 로지스틱 회귀의 판정·보류를 비교할 수 있습니다. |
+
+## 시스템 아키텍처
+
+```mermaid
+flowchart TD
+    GBIS["경기도 GBIS<br/>위치·경유정류소 API"]
+    History["과거 정류장별 운행기록·카드 태그"]
+    ZIP["실제 수집한 GBIS 응답 ZIP<br/>2026-12-03 · 2026-12-04"]
+
+    subgraph Live["Docker predictor · 실시간 모드"]
+        Collect["API 조회와 원본 기록<br/>collect.py · probe_api.py · run_live.py"]
+        Track["다음 차량 추적·좌석 보완·특징 생성<br/>live_bus_features.py"]
+        Predict["세 방법의 판정·보류<br/>predict.py"]
+        Publish["완성된 JSON을 교체 저장<br/>run_live.py"]
+        Collect --> Track --> Predict --> Publish
+    end
+
+    History --> Prepare["pandas 운행 연결·시점 기준 좌석 복원<br/>prepare_bus_history.py · history_recovery 계열"]
+    Prepare --> Export["A12 v2 학습 CSV<br/>export_a12_handoff.py"]
+    Export --> Train["scikit-learn 4조건 학습·평가<br/>train_a12_conditions.py"]
+    Train --> Model["최종 모델 파일<br/>a12_conditions.joblib · c2_new_observed"]
+    GBIS --> Collect
+    Model --> Predict
+    ZIP --> Replay["같은 추적·판정 코드로 오프라인 재생<br/>replay_seat_model.py"]
+    Model --> Replay
+
+    subgraph Public["공개 폴더 · BUS_WEB_DIR"]
+        Latest["latest.json"]
+        Recording["replay_c2_new_observed.jsonl"]
+        Assets["index.html · app.js · style.css"]
+    end
+
+    Publish --> Latest
+    Replay --> Recording
+    Latest --> Apache["Docker web · Apache httpd:2.4<br/>공개 폴더를 읽기 전용으로 제공"]
+    Recording --> Apache
+    Assets --> Apache
+    Apache --> Browser["브라우저 · 실시간 / 시뮬레이션"]
+```
+
+`compose.yaml`은 Apache의 `web`과 Python의 `predictor`를 분리합니다. 기본 시뮬레이션은 `web`만 실행합니다. `live` 프로필에서는 `predictor`가 공유 폴더에 `latest.json`을 쓰며, Apache는 같은 폴더를 읽기 전용으로 제공하므로 브라우저가 GBIS에 직접 요청하지 않습니다. [Compose 설정](compose.yaml) · [predictor 이미지 설정](Dockerfile)
+
+## 활용 오픈소스와 팀 구현
+
+| 오픈소스 | 선택 이유와 활용 기능 | 팀이 구현한 부분 |
+| --- | --- | --- |
+| [pandas 2.3.3][pandas] · [BSD-3-Clause][pandas-license] | 표 형태의 카드 태그와 일별 기록을 시각으로 결합하고 집계하기 위해 `DataFrame`, `merge_asof`, `groupby`를 사용했습니다. | 차량 번호만으로 연결하지 않고 운행 순서·정류장·시각을 확인했습니다. 0석과 결측을 보존하고, 해당 예측 시점까지 이용 가능한 태그와 좌석 출처를 가공했습니다. |
+| [scikit-learn 1.9.1][sklearn] · [BSD-3-Clause][sklearn-license] | `Pipeline`으로 결측 대치, 표준화, `LogisticRegression`을 묶어 학습과 추론의 전처리를 맞췄습니다. | 운행과 날짜를 기준으로 분리한 자료에서 기준선과 모델을 비교했습니다. 학습 표본이 있는 범위, 경보 기준, 판단 보류 규칙과 화면에 전달할 출력을 구현했습니다. |
+| [Docker Engine (Moby)][moby] · [Apache-2.0][moby-license], [Docker Compose][compose] · [Apache-2.0][compose-license] | Python 환경과 패키지 버전을 맞추고 웹 서버와 예측기를 한 구성으로 실행하기 위해 선택했습니다. | 모델을 넣은 이미지, 실시간 프로필과 공개 폴더 공유를 구성했습니다. 키와 원본 응답을 웹 공개 경로 밖에 두었습니다. |
+| [Apache HTTP Server][httpd] · [Apache-2.0][httpd-license] | 정적 웹과 JSON을 같은 주소에서 제공할 수 있어 공식 `httpd:2.4` 이미지를 사용했습니다. | 공개 폴더만 읽기 전용으로 연결했습니다. HTML·CSS·JavaScript로 재생, 주기 조회, 이전 차량·만료 결과 제거, 보류 안내를 구현했습니다. |
+
+Python 3.14 환경에서는 NumPy로 수치 계산을 지원하고 joblib으로 학습 모델을 저장·로드합니다. 실행 의존성은 [requirements-model.txt](requirements-model.txt)에 고정돼 있습니다. 공식 예제 재현과 서비스 구현 기록은 별도로 남겼습니다. [pandas 예제 재현](docs/pandas-reproduction.md) · [scikit-learn Ubuntu 원본 예제 재현](docs/sklearn-reproduction.md) · [분류 모델 적용](docs/b2-sklearn-oss.md)
+
+## 데이터와 모델 개선
+
+1. **A12 v2 · 과거 좌석 복원.** 태그 시각이 운행기록의 정차 창과 어긋나거나, 일부 시각이 비거나, 후보 차량이 여럿이면 좌석을 연결하기 어려웠습니다. 같은 회차의 앞선 차량 근거와 제한된 시각 창으로 태그를 다시 대조하고, 연결 근거가 불충분한 행은 비워 두었습니다. 평가 고정 후보 3,663행의 좌석 입력 확보는 v1의 2,099행에서 v2의 2,112행으로 늘었습니다. 가공 결과는 18,326개 운행·정류장 후보를 담습니다. [A12 v2 복원 근거](docs/history-recovery-v2.md) · [학습 입력 명세](docs/history-recovery-handoff.md)
+2. **B5 · 실시간 좌석 처리.** 이번 응답에서 받은 유효 좌석을 우선합니다. 좌석만 계속 비면 같은 운행의 최신 유효 좌석을 표시하고, 확인한 0석도 새 유효 좌석까지 유지합니다. 운행이 바뀌면 좌석 기록을 초기화합니다. 직접 받은 좌석은 재확인 시각으로 만료를 판단하며, 마지막 유효 위치 응답이 120초를 넘기면 모든 방법이 판정을 보류합니다. [B5 좌석 보완 규칙](docs/b5-live-seat-policy.md)
+3. **B6 · 최종 모델 선택.** 기존·개선 좌석 입력과 관측만·관측+추정 학습 정답을 조합한 네 조건을 비교했습니다. 1~6월 학습, 7~8월 검증, 9~10월 평가로 나눴으며 검증·평가에는 직접 관측 정답만 사용했습니다. 개선 입력과 직접 관측 정답을 쓴 `c2_new_observed`는 네 조건 중 검증 운행 가중 F1이 가장 높았습니다. 앞 정류장부터 이어받은 유효 좌석과 경유 정류장 수를 쓸 수 있어 최종 모델로 채택했습니다. 회귀 경보 기준은 0.35입니다. [B6 모델 선택과 비교](docs/b6-a12-retrain.md)
+
+### 안내 범위와 만석 탐지 결과
+
+| 같은 실측 갱신 384개 재생 | 안내한 회귀 결과 | 평일 07~09시 갱신에서 안내 |
+| --- | ---: | ---: |
+| 기존 B2 모델 A와 기존 처리 | 147/384 (38.28%) | 147/240 (61.25%) |
+| 기존 모델 A와 B5 실시간 처리 | 194/384 (50.52%) | 194/240 (80.83%) |
+| 최종 B6 조건 2 | **198/384 (51.56%)** | **198/240 (82.50%)** |
+
+안내율은 갱신 중 회귀 결과를 제공한 비율입니다. 재생 자료에서 유효한 첫 도착 좌석을 관측한 11운행은 모두 비만석이어서, 이 자료로 실제 만석 탐지율을 계산할 수 없었습니다. [384건 비교 기록](docs/b6-a12-retrain.md#실측-384건-재생-2026-12-0304)
+
+| 9~10월 과거 자료 평가 | 기존 B2 모델 A | 최종 B6 조건 2 |
+| --- | ---: | ---: |
+| 전체 평가 후보의 판정 비율 | 52.3% | 65.9% |
+| 모든 회귀 모델이 판정한 같은 1,357행에서 맞힌 만석 | 2행 | 4행 |
+| 같은 1,357행에서 비만석을 경보 | 4행 | 9행 |
+| 같은 평가에서 경보한 실제 만석 운행 | 2/3 | 2/3 |
+
+최종 모델은 판정 범위를 넓혔고 행 단위 오경보도 늘었습니다. 만석 운행 단위의 탐지 결과는 같았습니다. 기존 B2 모델과 비교 실험 파일은 저장소에 보존돼 있습니다. [평가 상세](docs/b6-a12-retrain.md#과거-자료-평가-직접-관측-정답만) · [기존 B2 모델과 기록](models/b2/README.md)
 
 ## 설치 및 실행
 
-Docker와 Apache를 이용해 실행할 수 있습니다.
+Git, 웹 브라우저와 Docker Engine·Docker Compose v2가 필요합니다. B7 통합 검증 환경은 Ubuntu 26.04.1 ARM64, Docker 29.1.3, Compose 2.40.3, Apache 2.4.71입니다. Python 대체 실행과 재현에는 Python 3.14를 사용합니다. [Ubuntu용 Docker 설치 문서](https://docs.docker.com/engine/install/ubuntu/)
 
-시뮬레이션 모드는 API 키 없이 사용할 수 있으며, 실시간 모드는 GBIS API 키가 필요합니다.
+### 1. 복제 및 공개 폴더 준비
 
-- Git
-- Docker Engine
-- Docker Compose v2
-- 웹 브라우저
-
-Ubuntu에서 Docker를 설치하는 방법은 [Docker 공식 설치 문서](https://docs.docker.com/engine/install/ubuntu/)를 참고해 주세요.
-
-### 1. 저장소 받기와 공개 폴더 준비
-
-아래 명령어는 Bash 또는 Zsh 환경에서 프로젝트의 최상위 폴더를 기준으로 실행합니다.
+Bash 또는 Zsh에서 실행합니다. 이후 Compose 명령도 같은 터미널의 저장소 루트에서 실행합니다.
 
 ```bash
 git clone https://github.com/leseok/26-2-oss-busproj.git
 cd 26-2-oss-busproj
-```
 
-웹 서버에서 필요한 파일만 제공할 수 있도록 별도의 공개 폴더를 준비합니다. Python 예측 프로그램과 Apache 웹 서버는 이 폴더와 사용자 ID를 공유합니다.
-
-```bash
 export BUS_WEB_DIR="$(mktemp -d)"
 export BUS_UID="$(id -u)" BUS_GID="$(id -g)"
 mkdir -p "$BUS_WEB_DIR/docs/b6-results"
@@ -63,39 +128,21 @@ cp docs/b6-results/replay_c2_new_observed.jsonl "$BUS_WEB_DIR/docs/b6-results/"
 printf '%s\n' "$BUS_WEB_DIR"
 ```
 
-이후 실행 및 종료 명령어는 같은 터미널에서 입력해 주세요.
-
 ### 2. 시뮬레이션 모드
-
-실제 수집한 버스 운행 데이터를 기반으로 만석 위험 예측 서비스를 체험할 수 있습니다. 2026년 12월 3~4일에 GBIS API로 수집한 실제 운행 데이터를 시간순으로 입력해 당시 운행 상황을 재현합니다. 임의로 만든 가상 테스트 데이터와는 구분해 표시합니다. API 키는 필요하지 않습니다.
 
 ```bash
 docker compose up -d web
 ```
 
-웹 브라우저에서 아래 주소로 접속합니다.
-
-<http://127.0.0.1:8081/>
-
-저장된 버스 운행 기록이 자동으로 열립니다. 슬라이더나 다음 버튼을 이용해 41번째 기록으로 이동하면 위의 실행 화면과 같은 장면을 확인할 수 있습니다.
-
-종료 방법:
-
-```bash
-docker compose down
-```
+[로컬 시뮬레이션 열기](http://127.0.0.1:8081/)에서 41번째 기록으로 이동하면 실행 화면과 같은 장면을 볼 수 있습니다. 종료 명령은 `docker compose down`입니다.
 
 ### 3. 실시간 모드
 
-실시간으로 버스 정보를 조회하려면 경기도 버스 위치정보와 경유정류소목록 조회가 승인된 서비스 키가 필요합니다.
-
-프로젝트 폴더에 .env 파일을 만들고 아래 등호 뒤에 발급받은 키를 입력합니다.
+[버스위치정보 조회][gbis-location]와 [버스노선 경유정류소목록 조회][gbis-stations]에서 사용할 GBIS 키를 저장소 루트의 `.env`에 설정합니다. 등호 뒤에 키를 입력하고 `.env`와 `data/raw/`는 공개 폴더 밖에 둡니다.
 
 ```dotenv
 GBIS_SERVICE_KEY=
 ```
-
-API 키가 포함된 .env 파일과 원본 수집 데이터는 공개 폴더 밖에 보관합니다.
 
 ```bash
 mkdir -p data/raw
@@ -103,213 +150,110 @@ docker compose --profile live up -d --build
 docker compose --profile live logs --tail=15 predictor
 ```
 
-웹 브라우저에서 아래 주소로 접속합니다.
-
-<http://127.0.0.1:8081/?mode=live>
-
-예측 프로그램이 약 60초마다 GBIS 위치 API를 한 번 조회하고 결과를 latest.json에 저장합니다. 브라우저는 5초마다 이 파일만 다시 읽으므로, 브라우저를 여러 개 열어도 GBIS API 호출은 늘어나지 않습니다. 화면 상단에는 "버스 정보 자동 갱신 중"과 마지막으로 버스 정보를 받은 시각이 표시됩니다. API 조회에 실패하거나 정보가 오래되면 정상 갱신으로 표시하지 않고, 예측에 필요한 정보가 부족한 경우에는 판단을 보류합니다.
-
-종료 방법:
-
-```bash
-docker compose --profile live down
-```
+[로컬 실시간 화면 열기](http://127.0.0.1:8081/?mode=live)에서 확인합니다. 종료 명령은 `docker compose --profile live down`입니다.
 
 <details>
-<summary>Docker 실행 시 권한 오류가 발생하는 경우</summary>
+<summary>Docker 없이 실행</summary>
 
-Ubuntu에서 Docker 소켓에 대한 권한 오류가 발생하면 위 명령어의 docker를 아래와 같이 바꿔 실행합니다.
-
-```bash
-sudo --preserve-env=BUS_WEB_DIR,BUS_UID,BUS_GID docker
-```
-
-</details>
-
-### Python 대체 실행
-
-Docker를 사용하지 않고 Python으로도 실행할 수 있습니다.
-
-<details>
-<summary>Python 실행 방법</summary>
-
-시뮬레이션 모드는 별도의 라이브러리 설치 없이 Python 3의 표준 라이브러리만으로 실행할 수 있습니다.
-
-1단계에서 준비한 공개 폴더를 이용해 Python HTTP 서버를 실행합니다.
+공개 폴더를 준비한 터미널에서 표준 라이브러리 HTTP 서버를 실행합니다. 시뮬레이션 주소는 <http://127.0.0.1:8000/>입니다.
 
 ```bash
 python3 -m http.server 8000 --bind 127.0.0.1 --directory "$BUS_WEB_DIR"
 ```
 
-접속 주소: <http://127.0.0.1:8000/>
-
-종료할 때는 서버를 실행한 터미널에서 Ctrl+C를 누릅니다.
-실시간 예측에는 Python 3.14와 프로젝트에서 지정한 버전의 라이브러리가 필요합니다.
-
-HTTP 서버를 실행한 상태에서 새로운 터미널을 열고 같은 프로젝트 폴더로 이동합니다.
-
-BUS_WEB_DIR에 1단계의 마지막 명령어에서 출력한 공개 폴더의 경로를 입력합니다.
+실시간 모드는 새 터미널에서 저장소 루트로 이동하고, 위의 `.env`를 준비한 뒤 아래 명령을 실행합니다. `BUS_WEB_DIR`에는 1단계에서 출력한 절대 경로를 넣습니다. 화면 주소는 <http://127.0.0.1:8000/?mode=live>입니다.
 
 ```bash
-export BUS_WEB_DIR="복사한 절대 경로"
-```
-
-Docker 실시간 모드와 동일하게 .env 파일에 API 키를 입력합니다.
-
-가상환경을 생성하고 필요한 라이브러리를 설치한 뒤 예측 프로그램을 실행합니다.
-
-```bash
+export BUS_WEB_DIR="/공개/폴더의/절대경로"
 python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-model.txt
 python -m src.run_live --output "$BUS_WEB_DIR/latest.json"
 ```
 
-접속 주소: <http://127.0.0.1:8000/?mode=live>
-
-종료할 때는 예측 프로그램과 웹 서버를 실행한 터미널에서 각각 Ctrl+C를 누릅니다.
-
-수집 ZIP에서 최종 모델의 시뮬레이션 파일(replay_c2_new_observed.jsonl)을 다시 만드는 명령은 [B6 실행 방법](docs/b6-a12-retrain.md#실행-방법)에 있습니다. 기존 모델의 실행 방법은 [이전 README](https://github.com/leseok/26-2-oss-busproj/blob/d481827958c1d70233923d7dbd5bfe7bcbd103f5/README.md#발표용-실측-재생)를 참고하세요.
-
 </details>
 
-## 6002번 과거 데이터 복원
+### 테스트 및 모델 재현
 
-과거 입력 복원, 검증 결과, B 담당자용 CSV 스키마와 Ubuntu 재현 명령은 [과거 데이터 복원 인계](docs/history-recovery.md)를 참고하세요.
+저장소 루트에서 가상환경을 준비하고 테스트합니다. 모델 재현 결과는 새 임시 폴더에 저장되므로 저장소의 모델·평가 결과를 덮어쓰지 않습니다.
 
-[A12 후속 복원 결과](docs/history-recovery-v2.md)와 [B 최종 인계 명세](docs/history-recovery-handoff.md)에서 검증 근거, 비교 조건, CSV 내보내기 명령을 확인할 수 있습니다.
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-model.txt
+python -m unittest discover -s tests -v
 
-## 주요 오픈소스
+BUS_REPRO_DIR="$(mktemp -d)"
+python -m src.train_a12_conditions \
+  --inputs data/processed/6002/a12_b_2026/b_inputs.csv \
+  --archived models/b2/seat_model.joblib \
+  --artifact "$BUS_REPRO_DIR/a12_conditions.joblib" \
+  --report "$BUS_REPRO_DIR/evaluation.json"
 
-### pandas
-
-과거 버스 운행 기록과 잔여 좌석 데이터를 가공하기 위해 사용했습니다.
-
-pandas에서 제공하는 다음 기능을 활용했습니다.
-
-- `DataFrame`: 표 형태의 버스 데이터 관리
-- `merge_asof`: 시점을 기준으로 운행 기록과 카드 태그 기록 결합
-- `groupby`: 시간대별 만석률 계산
-
-팀에서 같은 버스 운행에 해당하는 기록을 연결하는 방법과 좌석 정보를 가져올 시점을 정했습니다. 이를 바탕으로 과거 데이터를 가공하고 모델 학습에 필요한 CSV 파일을 만들었습니다.
-
-공식 저장소: [pandas-dev/pandas](https://github.com/pandas-dev/pandas)
-
-사용 버전: 2.3.3
-
-라이선스: [BSD 3-Clause](https://github.com/pandas-dev/pandas/blob/main/LICENSE)
-
-[pandas 공식 예제 재현 기록](docs/pandas-reproduction.md)
-
-### scikit-learn
-
-예솔초에 도착했을 때 버스가 만석이 될 위험을 예측하는 모델을 만들기 위해 사용했습니다.
-
-- LogisticRegression을 이용한 모델 학습 및 예측
-- 누락된 데이터를 채우는 결측값 처리
-- 입력 데이터의 크기 차이를 줄이기 위한 표준화
-- Pipeline을 이용해 데이터 전처리와 모델 학습 및 예측 과정 연결
-
-Pipeline을 사용하여 모델을 학습할 때와 예측할 때 같은 방식으로 데이터를 처리하도록 구성했습니다.
-
-팀에서는 현재 잔여 좌석, 이전 정류장에서의 좌석 변화량, 남은 정차 지점 수, 시간대 등 예측에 사용할 정보를 정했습니다.
-
-또한 날짜를 기준으로 학습 데이터와 평가 데이터를 나누고, 현재 좌석과 과거 시간대별 만석률을 이용한 예측 방법을 로지스틱 회귀 모델과 비교했습니다.
-
-모델의 점수를 바탕으로 만석 위험을 판단하는 기준과 정보가 부족할 때 판단을 보류하는 규칙도 직접 구현했습니다.
-
-공식 저장소: [scikit-learn/scikit-learn](https://github.com/scikit-learn/scikit-learn)
-
-사용 버전: 1.9.1
-
-라이선스: [BSD 3-Clause](https://github.com/scikit-learn/scikit-learn/blob/main/COPYING)
-
-[Ubuntu 예제 재현 기록](docs/sklearn-reproduction.md) · [프로젝트 적용 기록](docs/b2-sklearn-oss.md)
-pandas와 scikit-learn의 예제를 직접 재현한 뒤 프로젝트에 적용했습니다.
-
-두 라이브러리에서 제공하는 공개 API를 사용했으며, GBIS 데이터 수집, 차량 추적, 위험 판정, 판단 보류, JSON 파일 생성 및 웹 화면 연동은 팀에서 직접 구현했습니다.
-
-### 실행 환경
-
-| 오픈소스 | 사용 목적 | 라이선스 |
-| --- | --- | --- |
-| [Docker Engine (Moby)](https://github.com/moby/moby) | Python과 라이브러리의 버전을 맞추고 같은 실행환경을 만들기 위해 사용 | [Apache-2.0](https://github.com/moby/moby/blob/master/LICENSE) |
-| [Docker Compose](https://github.com/docker/compose) | Python 예측 프로그램과 Apache 웹 서버를 함께 실행하기 위해 사용 | [Apache-2.0](https://github.com/docker/compose/blob/main/LICENSE) |
-| [Apache HTTP Server](https://github.com/apache/httpd) | HTML, CSS, JavaScript 및 예측 결과를 브라우저에 제공하기 위해 사용 | [Apache-2.0](https://github.com/apache/httpd/blob/trunk/LICENSE) |
-
-수업에서 배운 Dockerfile, 볼륨 매핑, 포트 매핑 등을 프로젝트에 적용했습니다.
-
-Python 예측 프로그램과 Apache 웹 서버를 각각의 컨테이너에서 실행하도록 구성했습니다. Apache는 공식 httpd:2.4 이미지를 사용하며, 두 컨테이너는 공유 폴더를 통해 예측 결과를 전달합니다.
-
-기본 실행 방식에서는 웹 서버만 실행하고, 실시간 모드에서는 Docker Compose의 live 프로필을 이용해 Python 예측 프로그램을 함께 실행합니다.
-
-## 시스템 구조
-
-```mermaid
-flowchart TD
-    History["경기도 과거 카드 태그 및 운행기록"] --> Prep["pandas 데이터 가공"]
-    Prep --> Train["scikit-learn 모델 학습"]
-    Train --> Model["저장된 로지스틱 회귀 모델"]
-    GBIS["GBIS 위치·경유정류소 API"] --> Collect["Python 데이터 수집"]
-    Collect --> Track["차량 추적 및 예측에 필요한 정보 생성"]
-    Zip["저장된 GBIS 실측 ZIP"] --> Track
-    Track --> Predict["만석 위험 예측 및 판단 보류"]
-    Model --> Predict
-    Predict -->|실시간| Live["latest.json"]
-    Predict -->|시뮬레이션| Replay["replay_c2_new_observed.jsonl"]
-    Live --> Apache["Apache 웹 서버"]
-    Replay --> Apache
-    Apache --> UI["웹 브라우저"]
+python -m src.replay_seat_model \
+  --artifact "$BUS_REPRO_DIR/a12_conditions.joblib" --condition c2_new_observed \
+  --updates "$BUS_REPRO_DIR/replay.jsonl" --summary "$BUS_REPRO_DIR/replay.json" \
+  data/live_validation/2026-12-03.zip data/live_validation/2026-12-04.zip
 ```
 
-## 최종 모델과 성능 한계
+[모델·재생 비교 방법과 체크섬](docs/b6-a12-retrain.md#실행-방법) · [원본 가공 및 재생성 절차](docs/history-recovery-v2.md)
 
-최종 모델은 A12 개선 자료로 다시 학습한 로지스틱 회귀(B6 조건 2)입니다(`models/b6/a12_conditions.joblib`, 조건 `c2_new_observed`). 같은 운행의 최근 유효 좌석과 그 좌석을 받은 뒤 지난 정류장 수를 입력에 넣었고, 학습 정답은 예솔초 카드 태그로 직접 관측한 좌석만 썼습니다. 실시간 모드(`src/run_live.py`, Docker)와 시뮬레이션 파일 모두 이 모델을 사용합니다.
+## 검증 결과
 
-모델의 성능을 평가할 때는 버스가 예솔초에 도착한 시점에 잔여 좌석이 실제로 0석으로 확인된 경우를 만석으로 판단합니다.
-
-| 2026년 9~10월 평가 (직접 관측 정답만) | 최종 모델 | 기존 모델 A |
-| --- | --- | --- |
-| 판정 비율 | 65.9% | 52.3% |
-| 모든 회귀 모델이 판정한 같은 행에서 맞힌 만석 행 | 4 | 2 |
-| 같은 행의 오경보 | 9 | 4 |
-| 경보를 받은 비만석 운행 | 8 | 4 |
-| 경보를 받은 만석 운행 | 2/3 | 2/3 |
-
-- 평가 구간의 직접 관측 만석은 3운행(33행)뿐이라 최종 모델이 기존 모델보다 낫다고 결론 내릴 수 없습니다. 7~8월 검증 구간에서는 기존 모델 A의 점수가 더 높았습니다.
-- 최종 모델은 오경보가 늘었습니다.
-- 0석 입력은 학습 자료에 없어 회귀가 판정하지 않고, 현재 만석으로만 안내합니다.
-
-공개된 시뮬레이션 자료(실제 운행 데이터)에서 예솔초에 처음 도착한 시점의 좌석을 확인할 수 있었던 11건은 모두 좌석이 남아 있었습니다.
-
-따라서 현재 실측 자료만으로는 실제 만석 차량을 얼마나 정확하게 예측할 수 있는지 평가하기 어렵습니다.
-
-또한 화면에 표시되는 위험 점수는 모델이 계산한 값이며, 실제 만석 발생 확률과는 다를 수 있습니다.
-
-- [최종 모델 학습·비교와 한계](docs/b6-a12-retrain.md)
-- [최종 웹 연동·통합 검증 기록](docs/b7-final-integration.md)
-- [기존 모델 평가 및 실험 결과](docs/b2-model-evaluation.md)
-- [서비스 설계 및 판단 기준](docs/service-design.md)
-
-## 팀원 및 출처
-
-| 팀원 | 담당 업무 |
+| 검증 | 확인된 결과 |
 | --- | --- |
-| [@leseok](https://github.com/leseok) | GBIS 데이터 수집, pandas를 이용한 과거 데이터 가공, 차량 추적, 실시간 예측 및 실행환경 통합 |
-| [@haribo-hub](https://github.com/haribo-hub) | 현재 좌석 및 과거 만석률을 이용한 예측 방법 구현, 로지스틱 회귀 모델 학습 및 평가, 실측 데이터 기반 시뮬레이션 검증, 실시간 좌석 보완 규칙과 최종 모델 재학습, 최종 웹 연동·통합 검증(B7) |
-| [@UWEISHERE13](https://github.com/UWEISHERE13) | 웹 화면 개발, 반응형 UI, 시뮬레이션 연동 및 실시간 자동 갱신 |
+| macOS·Ubuntu 테스트 | B7에서 두 환경 모두 단위·회귀 테스트 135개가 통과했습니다. 병합된 최종 `main`에서도 macOS에서 135개가 통과했습니다. |
+| Ubuntu 모델 재현 | 평가 JSON 해시와 선택 조건이 일치했습니다. 모델 파일 바이트는 달랐지만 입력 열, 판정 기준과 최소 학습 좌석은 같았습니다. |
+| 실제 수집 데이터 재생 | Ubuntu 재생 384건의 차량 선택·판정·보류 사유가 저장본과 일치했습니다. 회귀 점수 최대 차이는 약 `4.44e-16`이었습니다. |
+| 가상 응답과 웹 | 좌석 미관측 중 양수·0석 유지, 위치 만료, 조회 실패 알림을 확인했습니다. 실제 수집 384건에는 선택 차량의 좌석 누락 응답이 없었습니다. |
+| Docker·Apache | `predictor` 이미지를 재빌드하고 탑재 모델과 선택 조건을 확인했습니다. 컨테이너에서 재생한 384건 중 한 기록으로 만든 `latest.json` 및 웹·시뮬레이션 파일을 Apache가 HTTP 200으로 제공했습니다. |
 
-- [경기도 버스위치정보 조회](https://www.data.go.kr/data/15080648/openapi.do)
-- [경기도 버스노선 조회의 경유정류소목록](https://www.data.go.kr/data/15080662/openapi.do)
+최종 버전에서 실제 GBIS 키를 사용한 실시간 호출과 Docker에서 제공한 실시간 화면의 직접 브라우저 검증은 미실시입니다. [B7 검증 기록](docs/b7-final-integration.md) · [Ubuntu 로그](docs/b7-results/ubuntu-verify.log) · [Docker·Apache 로그](docs/b7-results/docker-apache.log)
 
-데이터를 수집한 날짜와 공개 범위는 [실측 자료 설명](data/live_validation/README.md)에서 확인할 수 있습니다.
+## 프로젝트 한계와 향후 발전 방향
 
-- [경기도 좌석형 시내버스 정류소별 운행 시간 및 잔여 좌석 이력](https://www.data.go.kr/data/15178764/fileData.do)
+- **만석 표본과 오경보.** 과거 평가의 직접 관측 만석이 3운행뿐이고, 최종 모델의 오경보가 늘었습니다. 안내율 증가만으로 성능 향상을 판단할 수 없습니다.
+- **보완 좌석과 점수.** 최근 좌석을 이어 쓰는 동안에 발생한 승하차는 반영되지 않을 수 있습니다. 화면의 위험 점수는 회귀 모델 출력이며 실제 만석 발생 확률로 보정한 수치가 아닙니다.
+- **실시간과 적용 범위.** 공개 재생과 가상 응답은 실시간 환경 검증의 일부입니다. 주말·다른 노선으로 적용 범위를 넓히려면 해당 조건의 관측 자료와 검증이 필요합니다.
 
-공공누리 제1유형(출처 표시)에 따라 사용했습니다.
+## 팀원 및 기여
 
-- [최종 모델 실행 및 재현 방법](docs/b6-a12-retrain.md#실행-방법) · [기존 모델](models/b2/README.md)
-- [웹 시연 방법](docs/c4-web-check-and-demo.md)
-- [기존 상세 실행 방법 및 개발 기록](https://github.com/leseok/26-2-oss-busproj/blob/d481827958c1d70233923d7dbd5bfe7bcbd103f5/README.md)
+| 담당 | 구현 및 기여 |
+| --- | --- |
+| A · [@leseok](https://github.com/leseok) | GBIS 수집과 실측 기록 검증, 과거 운행·좌석 분석과 pandas 가공, 차량 추적·실시간 발행, Docker 기본 구성과 프로젝트 관리. [수집 #8][pr8] · [가공 #16][pr16] · [추적 #20][pr20] · [실시간 #35][pr35] · [Docker #40][pr40] · [A12 복원 #46][pr46] |
+| B · [@haribo-hub](https://github.com/haribo-hub) | 현재 좌석·과거 만석률 기준선, 모델 학습과 평가, B5 실시간 좌석 보완, B6 최종 모델. C 부재 중 B7의 최종 모델 웹 연동과 Ubuntu·Docker·Apache 통합 검증을 추가로 맡았습니다. [모델 #22][pr22] · [B5 #45][pr45] · [B6 #48][pr48] · [B7 #50][pr50] |
+| C · [@UWEISHERE13](https://github.com/UWEISHERE13) | 반응형 UI, 시뮬레이션과 출처 표시, 실시간 갱신 설계·구현, 최종 화면 구조와 보류 안내. C5·C8 원본 커밋은 #50에 포함됐습니다. [시뮬레이션 #28][pr28] · [설계 #32][pr32] · [실시간 웹 #37][pr37] · [화면 #38][pr38] · [C8 #43][pr43] |
 
-프로젝트 코드는 [MIT License](LICENSE)를 따릅니다. 사용한 오픈소스의 공식 저장소와 라이선스는 [주요 오픈소스](#주요-오픈소스) 항목에서 확인할 수 있습니다.
+### 데이터 출처 및 라이선스
+
+- API 제공기관은 경기도입니다. 수집일, 재생용 ZIP, 관측 범위는 [공개 실측 자료 설명](data/live_validation/README.md)에 기록했습니다. [버스위치정보][gbis-location] · [버스노선 경유정류소목록][gbis-stations]
+- 과거 데이터는 경기도의 정류소별 운행 시간 및 잔여 좌석 이력이며 공공누리 제1유형(출처 표시)에 따라 사용했습니다. [경기도 원자료](https://www.data.go.kr/data/15178764/fileData.do) · [가공 자료 설명](data/processed/6002/a12_b_2026/README.md)
+- 프로젝트 코드는 [MIT License](LICENSE)를 따릅니다.
+
+[pandas]: https://github.com/pandas-dev/pandas
+[pandas-license]: https://github.com/pandas-dev/pandas/blob/main/LICENSE
+[sklearn]: https://github.com/scikit-learn/scikit-learn
+[sklearn-license]: https://github.com/scikit-learn/scikit-learn/blob/main/COPYING
+[moby]: https://github.com/moby/moby
+[moby-license]: https://github.com/moby/moby/blob/master/LICENSE
+[compose]: https://github.com/docker/compose
+[compose-license]: https://github.com/docker/compose/blob/main/LICENSE
+[httpd]: https://github.com/apache/httpd
+[httpd-license]: https://github.com/apache/httpd/blob/trunk/LICENSE
+[gbis-location]: https://www.data.go.kr/data/15080648/openapi.do
+[gbis-stations]: https://www.data.go.kr/data/15080662/openapi.do
+[pr8]: https://github.com/leseok/26-2-oss-busproj/pull/8
+[pr16]: https://github.com/leseok/26-2-oss-busproj/pull/16
+[pr20]: https://github.com/leseok/26-2-oss-busproj/pull/20
+[pr22]: https://github.com/leseok/26-2-oss-busproj/pull/22
+[pr28]: https://github.com/leseok/26-2-oss-busproj/pull/28
+[pr32]: https://github.com/leseok/26-2-oss-busproj/pull/32
+[pr35]: https://github.com/leseok/26-2-oss-busproj/pull/35
+[pr37]: https://github.com/leseok/26-2-oss-busproj/pull/37
+[pr38]: https://github.com/leseok/26-2-oss-busproj/pull/38
+[pr40]: https://github.com/leseok/26-2-oss-busproj/pull/40
+[pr43]: https://github.com/leseok/26-2-oss-busproj/pull/43
+[pr45]: https://github.com/leseok/26-2-oss-busproj/pull/45
+[pr46]: https://github.com/leseok/26-2-oss-busproj/pull/46
+[pr48]: https://github.com/leseok/26-2-oss-busproj/pull/48
+[pr50]: https://github.com/leseok/26-2-oss-busproj/pull/50
